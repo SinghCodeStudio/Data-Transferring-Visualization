@@ -1,0 +1,1940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How Data Travels & How AI Learns</title>
+<style>
+/* =========================================================
+   COLOUR SYSTEM — drawn from a digital-neon-on-dark palette
+   that feels like a science museum exhibit
+   ========================================================= */
+:root {
+  --bg:      #0a0e1a;
+  --bg2:     #111827;
+  --bg3:     #1a2235;
+  --border:  #1e2d45;
+  --cyan:    #00d4ff;
+  --purple:  #7c3aed;
+  --pink:    #ec4899;
+  --green:   #10b981;
+  --amber:   #f59e0b;
+  --orange:  #f97316;
+  --red:     #ef4444;
+  --text:    #e2e8f0;
+  --muted:   #64748b;
+  --white:   #ffffff;
+  --card-r:  14px;
+}
+
+/* ---- Reset & base ---- */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+h1 { font-size: clamp(1.8rem, 5vw, 3rem); font-weight: 800; }
+h2 { font-size: clamp(1.3rem, 3vw, 2rem); font-weight: 700; }
+h3 { font-size: 1.1rem; font-weight: 600; }
+p  { color: var(--muted); line-height: 1.7; }
+button { cursor: pointer; border: none; font-family: inherit; }
+input, select { font-family: inherit; }
+canvas { display: block; }
+
+/* ---- Utility ---- */
+.glow-cyan   { text-shadow: 0 0 20px var(--cyan); }
+.glow-purple { text-shadow: 0 0 20px var(--purple); }
+.badge { display:inline-block; padding: 3px 10px; border-radius:99px; font-size:12px; font-weight:600; }
+.badge-cyan   { background: rgba(0,212,255,.15); color: var(--cyan);   border:1px solid rgba(0,212,255,.3); }
+.badge-purple { background: rgba(124,58,237,.15); color:#a78bfa;        border:1px solid rgba(124,58,237,.3); }
+.badge-green  { background: rgba(16,185,129,.15); color: var(--green);  border:1px solid rgba(16,185,129,.3); }
+.badge-amber  { background: rgba(245,158,11,.15); color: var(--amber);  border:1px solid rgba(245,158,11,.3); }
+.badge-pink   { background: rgba(236,72,153,.15); color: var(--pink);   border:1px solid rgba(236,72,153,.3); }
+
+/* ---- Layout ---- */
+.container { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+.section   { padding: 60px 0; }
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--card-r);
+  padding: 24px;
+}
+.grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:20px; }
+.grid-3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; }
+.grid-4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:16px; }
+
+/* ---- Navigation ---- */
+nav {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(10,14,26,.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+}
+.nav-inner {
+  max-width:1100px; margin:0 auto;
+  display:flex; align-items:center; gap:8px;
+  overflow-x: auto; padding: 10px 0;
+  scrollbar-width: none;
+}
+.nav-inner::-webkit-scrollbar { display:none; }
+.nav-btn {
+  padding: 6px 14px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  transition: all .2s;
+}
+.nav-btn:hover, .nav-btn.active {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  background: rgba(0,212,255,.08);
+}
+
+/* ---- Hero ---- */
+#hero {
+  min-height: 100vh;
+  display: flex; flex-direction: column; justify-content: center;
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(124,58,237,.25) 0%, transparent 60%),
+              radial-gradient(ellipse 60% 40% at 80% 80%, rgba(0,212,255,.15) 0%, transparent 60%),
+              var(--bg);
+  text-align: center;
+  padding: 80px 20px 60px;
+  position: relative;
+  overflow: hidden;
+}
+#hero::before {
+  content:'';
+  position:absolute; inset:0;
+  background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%231e2d45' fill-opacity='0.4'%3E%3Ccircle cx='30' cy='30' r='1'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  pointer-events: none;
+}
+.hero-title span { color: var(--cyan); }
+.hero-subtitle { font-size:1.2rem; color:var(--muted); max-width:600px; margin:16px auto 32px; }
+.hero-badges { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-bottom:40px; }
+.hero-cta {
+  display:inline-flex; align-items:center; gap:8px;
+  background: linear-gradient(135deg, var(--purple), var(--cyan));
+  color: var(--white);
+  padding: 14px 32px; border-radius:99px; font-size:1rem; font-weight:700;
+  text-decoration:none; transition: transform .2s, opacity .2s;
+}
+.hero-cta:hover { transform:translateY(-2px); opacity:.9; }
+
+/* ---- Section headers ---- */
+.section-header { text-align:center; margin-bottom:40px; }
+.section-header .eyebrow {
+  font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+  color: var(--cyan); margin-bottom:10px;
+}
+
+/* ===== SECTION 1: Data Generation ===== */
+#devices { display:flex; gap:20px; flex-wrap:wrap; justify-content:center; margin-bottom:28px; }
+.device-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--card-r);
+  padding: 20px;
+  text-align:center;
+  width: 120px;
+  cursor:default;
+}
+.device-icon { font-size: 2.5rem; margin-bottom:8px; }
+.device-label { font-size:12px; color:var(--muted); }
+.action-btns { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-bottom:24px; }
+.action-btn {
+  padding: 10px 20px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 600;
+  transition: all .2s;
+}
+.action-btn:hover { transform: translateY(-2px) scale(1.03); }
+.btn-watch   { background:rgba(236,72,153,.2);  color:var(--pink);   border:1px solid rgba(236,72,153,.4); }
+.btn-search  { background:rgba(0,212,255,.2);   color:var(--cyan);   border:1px solid rgba(0,212,255,.4); }
+.btn-message { background:rgba(16,185,129,.2);  color:var(--green);  border:1px solid rgba(16,185,129,.4); }
+.btn-buy     { background:rgba(245,158,11,.2);  color:var(--amber);  border:1px solid rgba(245,158,11,.4); }
+
+/* Data packet canvas */
+#packetCanvas {
+  width:100%; height:180px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+/* ===== SECTION 2: Data Transfer Simulation ===== */
+#transferCanvas {
+  width:100%; height:320px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  display:block;
+}
+.speed-ctrl { display:flex; align-items:center; gap:14px; margin:16px 0; flex-wrap:wrap; }
+.speed-ctrl label { color:var(--muted); font-size:14px; }
+.speed-ctrl input[type=range] {
+  accent-color: var(--cyan);
+  flex:1; min-width:120px;
+}
+.stats-row {
+  display: grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+  gap: 12px; margin-top:16px;
+}
+.stat-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  text-align:center;
+}
+.stat-value { font-size:1.5rem; font-weight:800; color:var(--cyan); }
+.stat-label { font-size:12px; color:var(--muted); margin-top:2px; }
+
+/* ===== SECTION 3: Data Modification ===== */
+.form-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-bottom:20px; }
+.form-group { display:flex; flex-direction:column; gap:6px; }
+.form-group label { font-size:13px; color:var(--muted); }
+.form-group input, .form-group select {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 10px 14px;
+  font-size:14px;
+  transition: border-color .2s;
+}
+.form-group input:focus, .form-group select:focus {
+  outline: none;
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(0,212,255,.1);
+}
+.reco-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
+.reco-card {
+  background: var(--bg3);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:14px;
+  transition: border-color .3s, transform .3s;
+}
+.reco-card:hover { border-color: var(--cyan); transform:translateY(-2px); }
+.reco-type { font-size:11px; color:var(--muted); margin-bottom:4px; }
+.reco-item { font-size:14px; font-weight:600; color:var(--text); }
+.reco-icon { font-size:1.5rem; margin-bottom:6px; }
+
+/* ===== SECTION 4: Data Storage ===== */
+#storageCanvas {
+  width:100%; height:280px;
+  border-radius:10px;
+  background:var(--bg);
+  border:1px solid var(--border);
+}
+.db-stats { display:flex; gap:20px; flex-wrap:wrap; margin-top:12px; }
+.db-stat { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); }
+.db-dot { width:10px; height:10px; border-radius:50%; }
+
+/* ===== SECTION 5: Data Analysis ===== */
+#analysisCharts { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:20px; }
+#barChart, #pieChart { background:var(--bg); border:1px solid var(--border); border-radius:10px; }
+
+/* ===== SECTION 6: Pattern Recognition ===== */
+.user-input-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:20px; }
+.user-profile {
+  background:var(--bg3);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:14px;
+  font-size:13px;
+}
+.user-profile h4 { font-size:14px; margin-bottom:8px; color:var(--text); }
+.user-profile select, .user-profile input {
+  width:100%;
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:6px;
+  color:var(--text);
+  padding:6px 10px;
+  margin-bottom:6px;
+  font-size:13px;
+}
+.cluster-results { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+.cluster-card {
+  border-radius:10px;
+  padding:16px;
+  border:1px solid;
+}
+.cluster-card .cluster-title { font-weight:700; margin-bottom:8px; font-size:15px; }
+.cluster-card .cluster-members { font-size:13px; color:var(--muted); }
+.cluster-card .cluster-why { font-size:12px; margin-top:8px; font-style:italic; }
+
+/* ===== SECTION 7: Recommendation Engine ===== */
+.reco-section { margin-bottom:20px; }
+.reco-section h4 { font-size:14px; color:var(--muted); margin-bottom:10px; }
+.reco-chips { display:flex; flex-wrap:wrap; gap:8px; }
+.reco-chip {
+  padding:6px 14px;
+  border-radius:99px;
+  font-size:13px;
+  font-weight:600;
+  animation: fadeIn .4s ease forwards;
+}
+@keyframes fadeIn { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+
+/* ===== SECTION 8: Teacher Mode ===== */
+.teacher-controls {
+  display:flex; flex-wrap:wrap; gap:10px;
+  margin-bottom:20px;
+}
+.t-btn {
+  padding:10px 20px; border-radius:8px; font-size:14px; font-weight:600;
+  transition:all .2s;
+}
+.t-btn-primary { background: linear-gradient(135deg, var(--purple), var(--cyan)); color:#fff; }
+.t-btn-secondary { background:var(--bg3); border:1px solid var(--border); color:var(--text); }
+.t-btn:hover { transform:translateY(-1px); opacity:.9; }
+#teacherLog {
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:16px;
+  height:200px;
+  overflow-y:auto;
+  font-family:'Courier New',monospace;
+  font-size:13px;
+  line-height:1.8;
+}
+.log-line { margin-bottom:2px; }
+.log-green  { color:var(--green); }
+.log-cyan   { color:var(--cyan); }
+.log-amber  { color:var(--amber); }
+.log-purple { color:#a78bfa; }
+.log-pink   { color:var(--pink); }
+
+/* ===== SECTION 9: Summary ===== */
+.journey-steps {
+  display:flex; flex-direction:column; gap:0;
+  position:relative;
+}
+.journey-step {
+  display:flex; gap:20px; align-items:flex-start;
+  position:relative; padding-bottom:32px;
+}
+.journey-step:last-child { padding-bottom:0; }
+.step-line {
+  position:absolute; left:19px; top:40px;
+  width:2px; height:calc(100% - 8px);
+  background: linear-gradient(to bottom, var(--cyan), var(--purple));
+}
+.journey-step:last-child .step-line { display:none; }
+.step-num {
+  width:40px; height:40px; min-width:40px;
+  border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-weight:800; font-size:16px;
+  position:relative; z-index:1;
+}
+.step-content h3 { margin-bottom:4px; }
+.step-content p  { font-size:14px; }
+
+/* Progress bar */
+.progress-bar-wrap {
+  background: var(--bg3);
+  border-radius:99px;
+  height:6px;
+  margin-top:8px;
+  overflow:hidden;
+}
+.progress-bar {
+  height:100%;
+  border-radius:99px;
+  transition: width 1s ease;
+}
+
+/* Tooltip */
+.tooltip-wrap { position:relative; display:inline-block; }
+.tooltip-content {
+  position:absolute; bottom:120%; left:50%; transform:translateX(-50%);
+  background:var(--bg2);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:8px 12px;
+  font-size:12px;
+  white-space:nowrap;
+  opacity:0; pointer-events:none;
+  transition:opacity .2s;
+  z-index:10;
+}
+.tooltip-wrap:hover .tooltip-content { opacity:1; }
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width:6px; height:6px; }
+::-webkit-scrollbar-track { background:var(--bg2); }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:99px; }
+::-webkit-scrollbar-thumb:hover { background:var(--muted); }
+
+/* Responsive */
+@media (max-width:600px) {
+  .section { padding: 40px 0; }
+  .teacher-controls { flex-direction:column; }
+}
+
+/* Fun animated gradient border for key cards */
+@keyframes borderRotate {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.glow-card {
+  position:relative;
+  border-radius:var(--card-r);
+  padding:1px;
+  background: linear-gradient(135deg, var(--cyan), var(--purple), var(--pink), var(--cyan));
+  background-size:300% 300%;
+  animation: borderRotate 4s ease infinite;
+}
+.glow-card-inner {
+  background: var(--bg2);
+  border-radius: calc(var(--card-r) - 1px);
+  padding: 24px;
+  height:100%;
+}
+</style>
+</head>
+<body>
+
+<!-- ============================
+     NAVIGATION
+     ============================ -->
+<nav>
+  <div class="nav-inner">
+    <button class="nav-btn active" onclick="scrollTo('hero')">🏠 Home</button>
+    <button class="nav-btn" onclick="scrollTo('s1')">📱 Data Generation</button>
+    <button class="nav-btn" onclick="scrollTo('s2')">🌐 Transfer</button>
+    <button class="nav-btn" onclick="scrollTo('s3')">✏️ Modification</button>
+    <button class="nav-btn" onclick="scrollTo('s4')">💾 Storage</button>
+    <button class="nav-btn" onclick="scrollTo('s5')">📊 Analysis</button>
+    <button class="nav-btn" onclick="scrollTo('s6')">🔍 Patterns</button>
+    <button class="nav-btn" onclick="scrollTo('s7')">🎯 Recommendations</button>
+    <button class="nav-btn" onclick="scrollTo('s8')">👩‍🏫 Teacher Mode</button>
+    <button class="nav-btn" onclick="scrollTo('s9')">📚 Summary</button>
+  </div>
+</nav>
+
+<!-- ============================
+     HERO
+     ============================ -->
+<section id="hero">
+  <div class="container" style="position:relative;z-index:1;">
+    <div style="margin-bottom:20px;">
+      <span class="badge badge-cyan">Grade 6–8 Interactive Learning</span>
+    </div>
+    <h1 class="glow-cyan">How Data Travels<br><span style="color:var(--purple)">& How AI Learns</span></h1>
+    <p class="hero-subtitle">Click, experiment, and explore! Discover how every tap on your phone creates data that travels the world, gets stored in the cloud, and teaches AI to understand you.</p>
+    <div class="hero-badges">
+      <span class="badge badge-cyan">📱 Interactive</span>
+      <span class="badge badge-purple">🧠 AI Learning</span>
+      <span class="badge badge-green">🌐 Data Networks</span>
+      <span class="badge badge-amber">📊 Charts & Graphs</span>
+      <span class="badge badge-pink">🔍 Pattern Recognition</span>
+    </div>
+    <a href="#s1" class="hero-cta" onclick="smoothNav('s1')">
+      🚀 Start Exploring
+    </a>
+    <div style="margin-top:48px; display:flex; justify-content:center; gap:40px; flex-wrap:wrap;">
+      <div style="text-align:center;">
+        <div style="font-size:2rem; font-weight:800; color:var(--cyan);" id="hero-packets">0</div>
+        <div style="font-size:12px; color:var(--muted);">packets generated</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:2rem; font-weight:800; color:var(--purple);" id="hero-users">0</div>
+        <div style="font-size:12px; color:var(--muted);">students exploring</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:2rem; font-weight:800; color:var(--green);" id="hero-patterns">0</div>
+        <div style="font-size:12px; color:var(--muted);">patterns found</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================
+     SECTION 1: Data Generation
+     ============================ -->
+<section id="s1" class="section">
+<div class="container">
+  <div class="section-header">
+    <div class="eyebrow">Step 1</div>
+    <h2>📱 Data Generation</h2>
+    <p style="max-width:600px;margin:0 auto;">Every time you use a device, you create data! Click the action buttons below and watch data packets appear from your devices.</p>
+  </div>
+
+  <!-- Devices -->
+  <div id="devices">
+    <div class="device-card" id="dev-phone">
+      <div class="device-icon">📱</div>
+      <div class="device-label">Mobile Phone</div>
+    </div>
+    <div class="device-card" id="dev-laptop">
+      <div class="device-icon">💻</div>
+      <div class="device-label">Laptop</div>
+    </div>
+    <div class="device-card" id="dev-watch">
+      <div class="device-icon">⌚</div>
+      <div class="device-label">Smartwatch</div>
+    </div>
+    <div class="device-card" id="dev-tablet">
+      <div class="device-icon">📟</div>
+      <div class="device-label">Tablet</div>
+    </div>
+  </div>
+
+  <!-- Action buttons -->
+  <div class="action-btns">
+    <button class="action-btn btn-watch" onclick="generatePackets('video')">▶️ Watch Video</button>
+    <button class="action-btn btn-search" onclick="generatePackets('search')">🔍 Search Google</button>
+    <button class="action-btn btn-message" onclick="generatePackets('message')">💬 Send Message</button>
+    <button class="action-btn btn-buy" onclick="generatePackets('buy')">🍫 Buy Chocolate</button>
+  </div>
+
+  <!-- Packet animation canvas -->
+  <canvas id="packetCanvas"></canvas>
+
+  <!-- Info boxes -->
+  <div class="grid-3" style="margin-top:20px;">
+    <div class="card">
+      <div style="font-size:1.5rem; margin-bottom:8px;">📦</div>
+      <h3>What is a Data Packet?</h3>
+      <p style="font-size:14px; margin-top:6px;">Data is broken into tiny chunks called packets. Each packet carries part of your information plus the address of where it's going!</p>
+    </div>
+    <div class="card">
+      <div style="font-size:1.5rem; margin-bottom:8px;">🏷️</div>
+      <h3>Types of Data Generated</h3>
+      <p style="font-size:14px; margin-top:6px;">When you watch a video, you send: your user ID, video choice, watch time, location, and device type — all as data!</p>
+    </div>
+    <div class="card" id="gen-stats-card">
+      <div style="font-size:1.5rem; margin-bottom:8px;">📈</div>
+      <h3>Your Generation Stats</h3>
+      <div style="margin-top:8px;">
+        <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px;">
+          <span style="color:var(--muted);">Video packets:</span>
+          <span id="cnt-video" style="color:var(--pink);font-weight:700;">0</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px;">
+          <span style="color:var(--muted);">Search packets:</span>
+          <span id="cnt-search" style="color:var(--cyan);font-weight:700;">0</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px;">
+          <span style="color:var(--muted);">Message packets:</span>
+          <span id="cnt-message" style="color:var(--green);font-weight:700;">0</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:14px;">
+          <span style="color:var(--muted);">Buy packets:</span>
+          <span id="cnt-buy" style="color:var(--amber);font-weight:700;">0</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============================
+     SECTION 2: Data Transfer
+     ============================ -->
+<section id="s2" class="section" style="background:var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+<div class="container">
+  <div class="section-header">
+    <div class="eyebrow">Step 2</div>
+    <h2>🌐 Live Data Transfer Simulation</h2>
+    <p style="max-width:600px;margin:0 auto;">Watch packets travel from your device through Wi-Fi, routers, internet cables, satellites, and cloud servers! Adjust the speed to see the difference.</p>
+  </div>
+
+  <!-- Speed control -->
+  <div class="speed-ctrl">
+    <label>Speed:</label>
+    <span style="font-size:13px;color:var(--muted);">Slow</span>
+    <input type="range" id="speedSlider" min="1" max="3" step="1" value="2" oninput="setTransferSpeed(this.value)">
+    <span style="font-size:13px;color:var(--muted);">Fast</span>
+    <span id="speedLabel" style="color:var(--cyan);font-weight:700;min-width:60px;">Medium</span>
+  </div>
+
+  <!-- Transfer animation canvas -->
+  <canvas id="transferCanvas" width="1100" height="320"></canvas>
+
+  <!-- Live counters -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-value" id="stat-sent">0</div>
+      <div class="stat-label">Packets Sent</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="stat-recv" style="color:var(--green);">0</div>
+      <div class="stat-label">Packets Received</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="stat-speed" style="color:var(--amber);">50 Mbps</div>
+      <div class="stat-label">Transfer Speed</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="stat-size" style="color:var(--purple);">0 KB</div>
+      <div class="stat-label">Data Size</div>
+    </div>
+  </div>
+
+  <!-- Node explanations -->
+  <div class="grid-3" style="margin-top:20px;">
+    <div class="card" style="border-left:3px solid var(--cyan);">
+      <h3 style="color:var(--cyan);">📡 Wi-Fi Router</h3>
+      <p style="font-size:14px; margin-top:6px;">Like a traffic director for your home! It receives your data wirelessly and sends it onto the internet at speeds up to 1000 Mbps.</p>
+    </div>
+    <div class="card" style="border-left:3px solid var(--purple);">
+      <h3 style="color:var(--purple);">🛰️ Satellite</h3>
+      <p style="font-size:14px; margin-top:6px;">For remote areas! Satellites in space beam internet signals 36,000 km above Earth. Takes a little longer but reaches everywhere!</p>
+    </div>
+    <div class="card" style="border-left:3px solid var(--amber);">
+      <h3 style="color:var(--amber);">☁️ Cloud Server</h3>
+      <p style="font-size:14px; margin-top:6px;">Massive warehouses with thousands of computers! Google has over 1 million servers storing and processing your data instantly.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============================
+     SECTION 3: Data Modification
+     ============================ -->
+<section id="s3" class="section">
+<div class="container">
+  <div class="section-header">
+    <div class="eyebrow">Step 3</div>
+    <h2>✏️ Data Modification Experiment</h2>
+    <p style="max-width:600px;margin:0 auto;">Change the information below and watch how your recommendations update instantly! This is exactly how apps learn about you.</p>
+  </div>
+
+  <div class="grid-2">
+    <!-- Input panel -->
+    <div class="card">
+      <h3 style="margin-bottom:16px;">📝 Your Profile Data</h3>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Your Age</label>
+          <input type="number" id="inp-age" value="12" min="6" max="18" oninput="updateRecommendations()">
+        </div>
+        <div class="form-group">
+          <label>Favourite Subject</label>
+          <select id="inp-subject" onchange="updateRecommendations()">
+            <option value="science">Science</option>
+            <option value="maths">Mathematics</option>
+            <option value="english">English</option>
+            <option value="history">History</option>
+            <option value="art">Art</option>
+            <option value="technology">Technology</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Favourite Sport</label>
+          <select id="inp-sport" onchange="updateRecommendations()">
+            <option value="football">Football</option>
+            <option value="cricket">Cricket</option>
+            <option value="basketball">Basketball</option>
+            <option value="swimming">Swimming</option>
+            <option value="tennis">Tennis</option>
+            <option value="none">No Sports</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Favourite Food</label>
+          <select id="inp-food" onchange="updateRecommendations()">
+            <option value="pizza">Pizza 🍕</option>
+            <option value="sushi">Sushi 🍱</option>
+            <option value="chocolate">Chocolate 🍫</option>
+            <option value="biryani">Biryani 🍛</option>
+            <option value="burgers">Burgers 🍔</option>
+          </select>
+        </div>
+        <div class="form-group" style="grid-column:1/-1;">
+          <label>Search History (comma separated)</label>
+          <input type="text" id="inp-searches" value="minecraft, science experiments, football scores" oninput="updateRecommendations()">
+        </div>
+      </div>
+      <div id="data-preview" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;font-family:'Courier New',monospace;font-size:12px;color:var(--green);line-height:1.8;"></div>
+    </div>
+
+    <!-- Recommendations panel -->
+    <div class="card">
+      <h3 style="margin-bottom:6px;">🎯 AI Recommendations</h3>
+      <p style="font-size:13px; margin-bottom:16px;">Updated in real time based on your data!</p>
+      <div id="recommendations" class="reco-grid"></div>
+      <div style="margin-top:16px;padding:12px;background:var(--bg3);border-radius:8px;border-left:3px solid var(--purple);">
+        <div style="font-size:12px; color:var(--muted);" id="ai-explanation">AI is analysing your data...</div>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============================
+     SECTION 4: Data Storage
+     ============================ -->
+<section id="s4" class="section" style="background:var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+<div class="container">
+  <div class="section-header">
+    <div class="eyebrow">Step 4</div>
+    <h2>💾 Data Storage Visualisation</h2>
+    <p style="max-width:600px;margin:0 auto;">Watch data arrive at the cloud data centre and get organised into different storage systems. Each colour represents a different type of data!</p>
+  </div>
+  <canvas id="storageCanvas" width="1100" height="280"></canvas>
+  <div class="db-stats">
+    <div class="db-stat"><div class="db-dot" style="background:var(--cyan);"></div> User Profiles (<span id="db-users">0</span>)</div>
+    <div class="db-stat"><div class="db-dot" style="background:var(--pink);"></div> Video Data (<span id="db-videos">0</span>)</div>
+    <div class="db-stat"><div class="db-dot" style="background:var(--green);"></div> Messages (<span id="db-messages">0</span>)</div>
+    <div class="db-stat"><div class="db-dot" style="background:var(--amber);"></div> Purchase Records (<span id="db-purchases">0</span>)</div>
+    <div class="db-stat"><div class="db-dot" style="background:var(--purple);"></div> Search Logs (<span id="db-searches">0</span>)</div>
+  </div>
+  <div class="grid-3" style="margin-top:20px;">
+    <div class="card" style="border-left:3px solid var(--cyan);">
+      <h3>🗄️ SQL Database</h3>
+      <p style="font-size:14px;margin-top:6px;">Stores structured data in tables, like a giant spreadsheet. Your name, age, and email live here. Searches happen in milliseconds!</p>
+    </div>
+    <div class="card" style="border-left:3px solid var(--pink);">
+      <h3>📁 File Storage</h3>
+      <p style="font-size:14px;margin-top:6px;">Videos, images, and music are stored as files. Netflix stores over 15 petabytes of video — that's 15 million gigabytes!</p>
+    </div>
+    <div class="card" style="border-left:3px solid var(--green);">
+      <h3>⚡ Cache Memory</h3>
+      <p style="font-size:14px;margin-top:6px;">Super-fast temporary storage for popular data. When millions of people watch the same video, it's cached close to them for instant loading!</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============================
+     SECTION 5: Data Analysis
+     ============================ -->
+<section id="s5" class="section">
+<div class="container">
+  <div class="section-header">
+    <div class="eyebrow">Step 5</div>
+    <h2>📊 Data Analysis Dashboard</h2>
+    <p style="max-width:600px;margin:0 auto;">AI doesn't just store data — it analyses it! Here's what your class data looks like when AI starts examining it.</p>
+  </div>
+  <div id="analysisCharts">
+    <div>
+      <h3 style="margin-bottom:12px;">📊 Favourite Subjects</h3>
+      <canvas id="barChart" width="500" height="280"></canvas>
+    </div>
+    <div>
+      <h3 style="margin-bottom:12px;">🥧 Sports Distribution</h3>
+      <canvas id="pieChart" width="500" height="280"></canvas>
+    </div>
+  </div>
+  <div style="margin-top:20px;" class="grid-4">
+    <div class="stat-card" style="border:1px solid rgba(0,212,255,.3);">
+      <div class="stat-value" id="analysis-total">32</div>
+      <div class="stat-label">Students Analysed</div>
+    </div>
+    <div class="stat-card" style="border:1px solid rgba(16,185,129,.3);">
+      <div class="stat-value" style="color:var(--green);" id="analysis-top-subject">Science</div>
+      <div class="stat-label">Top Subject</div>
+    </div>
+    <div class="stat-card" style="border:1px solid rgba(245,158,11,.3);">
+      <div class="stat-value" style="color:var(--amber);" id="analysis-top-sport">Football</div>
+      <div class="stat-label">Top Sport</div>
+    </div>
+    <div class="stat-card" style="border:1px solid rgba(236,72,153,.3);">
+      <div class="stat-value" style="color:var(--pink);">94%</div>
+      <div class="stat-label">Accuracy Rate</div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============================
+     SECTION 6: Pattern Recognition
+     ============================ -->
+<section id="s6" class="section" style="background:var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+<div class="container">
+  <div class="section-header">
+    <div class="eyebrow">Step 6</div>
+    <h2>🔍 Pattern Recognition Lab</h2>
+    <p style="max-width:600px;margin:0 auto;">Enter data for multiple students and watch the AI automatically find groups with similar interests. This is called <strong style="color:var(--cyan);">clustering</strong>!</p>
+  </div>
+
+  <!-- User input grid -->
+  <div class="user-input-grid" id="userProfiles">
+    <!-- dynamically generated -->
+  </div>
+  <div style="display:flex; gap:10px; margin-bottom:24px; flex-wrap:wrap;">
+    <button class="action-btn btn-search" onclick="findPatterns()">🧠 Find Patterns with AI</button>
+    <button class="action-btn btn-message" onclick="resetProfiles()">🔄 Reset Profiles</button>
+    <button class="action-btn btn-buy" onclick="autoFillProfiles()">⚡ Auto-Fill Sample Data</button>
+  </div>
+
+  <!-- Cluster results -->
+  <div id="clusterResults"></div>
+
+  <!-- Pattern explanation -->
+  <div id="patternExplanation" class="card" style="margin-top:20px; display:none;">
+    <h3 style="margin-bottom:12px;">🤖 How AI Found These Patterns</h3>
+    <div id="patternText" style="font-size:14px; color:var(--muted); line-height:1.8;"></div>
+  </div>
+</div>
+</section>
+
+<!-- ============================
+     SECTION 7: Recommendation Engine
+     ============================ -->
+<section id="s7" class="section">
+<div class="container">
+  <div class="section-header">
+    <div class="eyebrow">Step 7</div>
+    <h2>🎯 Recommendation Engine</h2>
+    <p style="max-width:600px;margin:0 auto;">Based on everything the AI has learned, here are personalised recommendations! Change your profile in Section 3 to see these update.</p>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div id="reco-videos" class="reco-section">
+        <h4>🎬 Recommended Videos</h4>
+        <div class="reco-chips" id="chips-videos"></div>
+      </div>
+      <div id="reco-books" class="reco-section" style="margin-top:20px;">
+        <h4>📚 Recommended Books</h4>
+        <div class="reco-chips" id="chips-books"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div id="reco-games" class="reco-section">
+        <h4>🎮 Recommended Games</h4>
+        <div class="reco-chips" id="chips-games"></div>
+      </div>
+      <div id="reco-subjects" class="reco-section" style="margin-top:20px;">
+        <h4>🎓 Recommended Subjects</h4>
+        <div class="reco-chips" id="chips-subjects"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- How recommendation engine works -->
+  <div style="margin-top:24px; padding:20px; background:var(--bg3); border-radius:var(--card-r); border:1px solid var(--border);">
+    <h3 style="margin-bottom:12px;">🤖 How the Recommendation Engine Works</h3>
+    <div class="grid-3">
+      <div style="text-align:center; padding:12px;">
+        <div style="font-size:2rem; margin-bottom:8px;">1️⃣</div>
+        <div style="font-size:14px; font-weight:600; margin-bottom:4px;">Collect Data</div>
+        <p style="font-size:13px;">AI gathers your age, interests, searches, and past choices.</p>
+      </div>
+      <div style="text-align:center; padding:12px;">
+        <div style="font-size:2rem; margin-bottom:8px;">2️⃣</div>
+        <div style="font-size:14px; font-weight:600; margin-bottom:4px;">Find Similar Users</div>
+        <p style="font-size:13px;">AI finds millions of other users with similar interests to you!</p>
+      </div>
+      <div style="text-align:center; padding:12px;">
+        <div style="font-size:2rem; margin-bottom:8px;">3️⃣</div>
+        <div style="font-size:14px; font-weight:600; margin-bottom:4px;">Predict Preferences</div>
+        <p style="font-size:13px;">If similar users loved something, you probably will too!</p>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============================
+     SECTION 8: Teacher Mode
+     ============================ -->
+<section id="s8" class="section" style="background:var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+<div class="container">
+  <div class="section-header">
+    <div class="eyebrow">Step 8</div>
+    <h2>👩‍🏫 Teacher Demonstration Mode</h2>
+    <p style="max-width:600px;margin:0 auto;">Run a complete simulation of the entire data journey with one click! Perfect for classroom demonstrations.</p>
+  </div>
+
+  <div class="teacher-controls">
+    <button class="t-btn t-btn-primary" onclick="teacherAutoRun()">⚡ Auto-Run Full Simulation</button>
+    <button class="t-btn t-btn-secondary" id="pauseBtn" onclick="teacherPause()">⏸ Pause</button>
+    <button class="t-btn t-btn-secondary" onclick="teacherResume()">▶️ Resume</button>
+    <button class="t-btn t-btn-secondary" onclick="teacherReset()">🔄 Reset</button>
+    <button class="t-btn t-btn-secondary" onclick="teacherReplay()">🔁 Replay</button>
+  </div>
+
+  <!-- Progress indicator -->
+  <div style="margin-bottom:20px;">
+    <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+      <span style="font-size:13px; color:var(--muted);">Simulation Progress</span>
+      <span style="font-size:13px; color:var(--cyan);" id="progressLabel">0%</span>
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="progressBar" style="width:0%; background:linear-gradient(to right, var(--cyan), var(--purple));"></div>
+    </div>
+  </div>
+
+  <!-- Log terminal -->
+  <div id="teacherLog">
+    <div class="log-line log-green">🖥️  Teacher Mode ready. Click "Auto-Run Full Simulation" to begin...</div>
+  </div>
+
+  <!-- Step indicator -->
+  <div class="grid-4" style="margin-top:20px;" id="teacherSteps">
+    <div class="card" id="ts-1" style="text-align:center; opacity:.4; transition:all .4s;">
+      <div style="font-size:1.5rem;">📱</div>
+      <div style="font-size:13px; margin-top:6px;">Data Generated</div>
+    </div>
+    <div class="card" id="ts-2" style="text-align:center; opacity:.4; transition:all .4s;">
+      <div style="font-size:1.5rem;">🌐</div>
+      <div style="font-size:13px; margin-top:6px;">Data Transferred</div>
+    </div>
+    <div class="card" id="ts-3" style="text-align:center; opacity:.4; transition:all .4s;">
+      <div style="font-size:1.5rem;">💾</div>
+      <div style="font-size:13px; margin-top:6px;">Data Stored</div>
+    </div>
+    <div class="card" id="ts-4" style="text-align:center; opacity:.4; transition:all .4s;">
+      <div style="font-size:1.5rem;">🧠</div>
+      <div style="font-size:13px; margin-top:6px;">AI Decision</div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============================
+     SECTION 9: Learning Summary
+     ============================ -->
+<section id="s9" class="section">
+<div class="container">
+  <div class="section-header">
+    <div class="eyebrow">Step 9</div>
+    <h2>📚 Learning Summary</h2>
+    <p style="max-width:600px;margin:0 auto;">You've explored the complete journey of data! Here's everything you've learned.</p>
+  </div>
+
+  <div class="journey-steps">
+    <div class="journey-step">
+      <div class="step-line"></div>
+      <div class="step-num" style="background:linear-gradient(135deg,var(--cyan),#0099bb);color:#000;">1</div>
+      <div class="step-content">
+        <h3 style="color:var(--cyan);">📱 Data Collection</h3>
+        <p>Every action on a device — a click, a search, a purchase — generates data. This includes your location, time, device type, and exactly what you did. In 2023, humans created <strong style="color:var(--text);">120 zettabytes</strong> of data per year — that's 120 trillion gigabytes!</p>
+        <div class="progress-bar-wrap" style="margin-top:8px;"><div class="progress-bar" style="width:100%;background:var(--cyan);"></div></div>
+      </div>
+    </div>
+    <div class="journey-step">
+      <div class="step-line"></div>
+      <div class="step-num" style="background:linear-gradient(135deg,var(--purple),#4f27b0);color:#fff;">2</div>
+      <div class="step-content">
+        <h3 style="color:#a78bfa;">🌐 Data Transfer</h3>
+        <p>Data travels as packets through physical cables, wireless signals, and satellites. Undersea fibre optic cables carry over <strong style="color:var(--text);">95% of international internet traffic</strong>! Data can travel halfway around the world in less than 200 milliseconds.</p>
+        <div class="progress-bar-wrap" style="margin-top:8px;"><div class="progress-bar" style="width:100%;background:var(--purple);"></div></div>
+      </div>
+    </div>
+    <div class="journey-step">
+      <div class="step-line"></div>
+      <div class="step-num" style="background:linear-gradient(135deg,var(--green),#059669);color:#fff;">3</div>
+      <div class="step-content">
+        <h3 style="color:var(--green);">💾 Data Storage</h3>
+        <p>Data centres around the world store your information in databases. Google processes over <strong style="color:var(--text);">8.5 billion searches per day</strong>! Data is organised in tables, files, and caches for lightning-fast retrieval.</p>
+        <div class="progress-bar-wrap" style="margin-top:8px;"><div class="progress-bar" style="width:100%;background:var(--green);"></div></div>
+      </div>
+    </div>
+    <div class="journey-step">
+      <div class="step-line"></div>
+      <div class="step-num" style="background:linear-gradient(135deg,var(--amber),#d97706);color:#000;">4</div>
+      <div class="step-content">
+        <h3 style="color:var(--amber);">📊 Data Analysis</h3>
+        <p>AI algorithms analyse millions of data points to find trends and statistics. Machine learning models look at <strong style="color:var(--text);">billions of examples</strong> to understand what users want, need, and prefer.</p>
+        <div class="progress-bar-wrap" style="margin-top:8px;"><div class="progress-bar" style="width:100%;background:var(--amber);"></div></div>
+      </div>
+    </div>
+    <div class="journey-step">
+      <div class="step-line"></div>
+      <div class="step-num" style="background:linear-gradient(135deg,var(--pink),#be185d);color:#fff;">5</div>
+      <div class="step-content">
+        <h3 style="color:var(--pink);">🔍 Pattern Recognition</h3>
+        <p>AI groups similar users together using clustering algorithms. Netflix groups viewers by taste, Spotify by music preference, and YouTube by viewing habits — all automatically, using <strong style="color:var(--text);">your data</strong> as the teacher!</p>
+        <div class="progress-bar-wrap" style="margin-top:8px;"><div class="progress-bar" style="width:100%;background:var(--pink);"></div></div>
+      </div>
+    </div>
+    <div class="journey-step">
+      <div class="step-num" style="background:linear-gradient(135deg,#7c3aed,var(--cyan));color:#fff;">6</div>
+      <div class="step-content">
+        <h3 style="color:#a78bfa;">🤖 AI Decision Making</h3>
+        <p>Using all the patterns it has learned, AI makes decisions and recommendations in <strong style="color:var(--text);">real time</strong>. This is how YouTube knows what to suggest next, how your phone predicts your next word, and how apps personalise everything just for you!</p>
+        <div class="progress-bar-wrap" style="margin-top:8px;"><div class="progress-bar" style="width:100%;background:linear-gradient(to right,var(--purple),var(--cyan));"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fun facts -->
+  <div style="margin-top:48px;">
+    <h2 style="text-align:center;margin-bottom:24px;">🌟 Amazing Facts</h2>
+    <div class="grid-3">
+      <div class="glow-card">
+        <div class="glow-card-inner">
+          <div style="font-size:2rem;font-weight:900;color:var(--cyan);">5 billion</div>
+          <div style="font-size:14px;color:var(--muted);margin-top:4px;">People use the internet worldwide — that's 63% of all humans on Earth!</div>
+        </div>
+      </div>
+      <div class="glow-card">
+        <div class="glow-card-inner">
+          <div style="font-size:2rem;font-weight:900;color:var(--purple);">500 hours</div>
+          <div style="font-size:14px;color:var(--muted);margin-top:4px;">Of video uploaded to YouTube every single minute. AI helps organise all of it!</div>
+        </div>
+      </div>
+      <div class="glow-card">
+        <div class="glow-card-inner">
+          <div style="font-size:2rem;font-weight:900;color:var(--green);">1.7 MB</div>
+          <div style="font-size:14px;color:var(--muted);margin-top:4px;">Of data is created every second for every person on Earth!</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quiz teaser -->
+  <div class="card" style="margin-top:32px; text-align:center; border:1px solid rgba(0,212,255,.3);">
+    <h2 style="margin-bottom:8px;">🏆 Quick Knowledge Check</h2>
+    <p style="margin-bottom:20px;">Test what you've learned today!</p>
+    <div id="quiz" style="text-align:left; max-width:600px; margin:0 auto;">
+      <div id="quizQ" style="font-weight:600; margin-bottom:12px;"></div>
+      <div id="quizOptions" style="display:flex; flex-direction:column; gap:8px; margin-bottom:16px;"></div>
+      <div id="quizResult" style="font-size:14px; min-height:24px;"></div>
+      <button class="action-btn btn-search" onclick="nextQuestion()" style="margin-top:12px;" id="nextQBtn">Next Question →</button>
+    </div>
+    <div style="margin-top:16px; font-size:14px; color:var(--muted);">Score: <span id="quizScore" style="color:var(--green);font-weight:700;">0</span> / <span id="quizTotal">0</span></div>
+  </div>
+</div>
+</section>
+
+<!-- Footer -->
+<footer style="background:var(--bg2); border-top:1px solid var(--border); padding:32px 20px; text-align:center;">
+  <div style="font-size:14px; color:var(--muted);">
+    🎓 Designed for Grade 6–8 students to explore how data and AI work together.
+    <br>An interactive science museum experience — built with HTML, CSS & JavaScript.
+  </div>
+</footer>
+
+<script>
+/* =======================================================
+   GLOBAL STATE — shared across all sections
+   ======================================================= */
+let packetCounts = { video: 0, search: 0, message: 0, buy: 0 };
+let totalPacketsSent = 0;
+let totalPacketsReceived = 0;
+let totalDataKB = 0;
+let transferSpeed = 2; // 1=slow, 2=medium, 3=fast
+let teacherPaused = false;
+let teacherRunning = false;
+let teacherTimer = null;
+
+// Hero counter animation
+let heroPackets = 0, heroUsers = 127, heroPatterns = 0;
+setInterval(() => {
+  if (Math.random() > 0.5) heroPackets += Math.floor(Math.random() * 3) + 1;
+  if (Math.random() > 0.7) heroUsers += Math.floor(Math.random() * 2);
+  if (Math.random() > 0.8) heroPatterns += 1;
+  const hp = document.getElementById('hero-packets');
+  const hu = document.getElementById('hero-users');
+  const hpat = document.getElementById('hero-patterns');
+  if (hp) hp.textContent = heroPackets.toLocaleString();
+  if (hu) hu.textContent = heroUsers.toLocaleString();
+  if (hpat) hpat.textContent = heroPatterns;
+}, 1200);
+
+// Smooth navigation
+function scrollTo(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth' });
+}
+function smoothNav(id) {
+  setTimeout(() => scrollTo(id), 0);
+}
+
+// Update nav active state on scroll
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting && e.intersectionRatio > 0.3) {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      const id = e.target.id;
+      const map = { hero:'hero', s1:'s1', s2:'s2', s3:'s3', s4:'s4', s5:'s5', s6:'s6', s7:'s7', s8:'s8', s9:'s9' };
+      const btn = [...document.querySelectorAll('.nav-btn')].find(b => b.textContent.includes(['🏠','📱','🌐','✏️','💾','📊','🔍','🎯','👩‍🏫','📚'][Object.values(map).indexOf(id)] || ''));
+      if (btn) btn.classList.add('active');
+    }
+  });
+}, { threshold: 0.3 });
+document.querySelectorAll('[id^="s"], #hero').forEach(el => observer.observe(el));
+
+/* =======================================================
+   SECTION 1: DATA GENERATION — animated packet canvas
+   ======================================================= */
+const packetCanvas = document.getElementById('packetCanvas');
+const pCtx = packetCanvas.getContext('2d');
+let packets1 = [];
+
+function resizePacketCanvas() {
+  packetCanvas.width = packetCanvas.offsetWidth;
+  packetCanvas.height = 180;
+}
+resizePacketCanvas();
+window.addEventListener('resize', resizePacketCanvas);
+
+const packetColors = {
+  video: '#ec4899', search: '#00d4ff',
+  message: '#10b981', buy: '#f59e0b'
+};
+const packetEmojis = {
+  video: '🎬', search: '🔍', message: '💬', buy: '🛒'
+};
+
+function generatePackets(type) {
+  packetCounts[type]++;
+  document.getElementById('cnt-' + type).textContent = packetCounts[type];
+  totalPacketsSent += 5;
+  totalDataKB += Math.random() * 50 + 10;
+
+  // Flash device
+  const deviceMap = { video:'dev-phone', search:'dev-laptop', message:'dev-watch', buy:'dev-tablet' };
+  const dev = document.getElementById(deviceMap[type]);
+  if (dev) {
+    dev.style.borderColor = packetColors[type];
+    dev.style.boxShadow = `0 0 16px ${packetColors[type]}60`;
+    setTimeout(() => { dev.style.borderColor = ''; dev.style.boxShadow = ''; }, 600);
+  }
+
+  // Spawn packets from device positions
+  const devPositions = { video: 0.1, search: 0.35, message: 0.6, buy: 0.85 };
+  const startX = packetCanvas.width * devPositions[type];
+  const startY = 30;
+  for (let i = 0; i < 5; i++) {
+    packets1.push({
+      x: startX + (Math.random() - 0.5) * 40,
+      y: startY,
+      vx: (Math.random() - 0.5) * 3,
+      vy: Math.random() * 2 + 1,
+      color: packetColors[type],
+      emoji: packetEmojis[type],
+      alpha: 1,
+      size: Math.random() * 8 + 10,
+      label: type.toUpperCase(),
+      life: 0
+    });
+  }
+  updateHeroCounter();
+}
+
+function updateHeroCounter() {
+  heroPackets = totalPacketsSent;
+  const el = document.getElementById('hero-packets');
+  if (el) el.textContent = heroPackets.toLocaleString();
+}
+
+function drawSection1() {
+  const W = packetCanvas.width, H = packetCanvas.height;
+  pCtx.clearRect(0, 0, W, H);
+
+  // Background grid
+  pCtx.strokeStyle = 'rgba(30,45,69,0.6)';
+  pCtx.lineWidth = 0.5;
+  for (let x = 0; x < W; x += 40) {
+    pCtx.beginPath(); pCtx.moveTo(x, 0); pCtx.lineTo(x, H); pCtx.stroke();
+  }
+  for (let y = 0; y < H; y += 40) {
+    pCtx.beginPath(); pCtx.moveTo(0, y); pCtx.lineTo(W, y); pCtx.stroke();
+  }
+
+  // Device labels
+  const devPos = [0.1, 0.35, 0.6, 0.85];
+  const devNames = ['📱 Phone', '💻 Laptop', '⌚ Watch', '📟 Tablet'];
+  devPos.forEach((p, i) => {
+    pCtx.font = '12px system-ui';
+    pCtx.fillStyle = 'rgba(100,116,139,0.8)';
+    pCtx.textAlign = 'center';
+    pCtx.fillText(devNames[i], W * p, 20);
+  });
+
+  // Cloud target
+  pCtx.font = '20px system-ui';
+  pCtx.textAlign = 'center';
+  pCtx.fillText('☁️', W / 2, H - 16);
+  pCtx.font = '11px system-ui';
+  pCtx.fillStyle = 'rgba(100,116,139,0.7)';
+  pCtx.fillText('Cloud Server', W / 2, H - 2);
+
+  // Update & draw packets
+  packets1 = packets1.filter(p => p.alpha > 0.05 && p.y < H + 20);
+  packets1.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life++;
+    if (p.life > 40) p.alpha -= 0.02;
+
+    // Draw packet
+    pCtx.save();
+    pCtx.globalAlpha = p.alpha;
+    pCtx.fillStyle = p.color + '33';
+    pCtx.strokeStyle = p.color;
+    pCtx.lineWidth = 1.5;
+    pCtx.beginPath();
+    pCtx.roundRect(p.x - p.size, p.y - p.size / 2, p.size * 2, p.size, 4);
+    pCtx.fill();
+    pCtx.stroke();
+    pCtx.font = `${p.size * 0.8}px system-ui`;
+    pCtx.textAlign = 'center';
+    pCtx.fillStyle = p.color;
+    pCtx.fillText(p.emoji, p.x, p.y + p.size / 4);
+    pCtx.restore();
+  });
+
+  requestAnimationFrame(drawSection1);
+}
+drawSection1();
+
+/* =======================================================
+   SECTION 2: DATA TRANSFER SIMULATION
+   ======================================================= */
+const tCanvas = document.getElementById('transferCanvas');
+const tCtx = tCanvas.getContext('2d');
+let transferPackets = [];
+let transferStats = { sent: 0, recv: 0 };
+
+const transferNodes = [
+  { id: 'device', label: '📱 Device', x: 0.06, y: 0.5, color: '#00d4ff' },
+  { id: 'wifi',   label: '📡 Wi-Fi',  x: 0.22, y: 0.3, color: '#10b981' },
+  { id: 'router', label: '🔀 Router', x: 0.38, y: 0.5, color: '#7c3aed' },
+  { id: 'sat',    label: '🛰️ Satellite', x: 0.55, y: 0.15, color: '#f59e0b' },
+  { id: 'cable',  label: '🔌 Cable',  x: 0.55, y: 0.72, color: '#ec4899' },
+  { id: 'cloud',  label: '☁️ Cloud',  x: 0.85, y: 0.5, color: '#00d4ff' },
+];
+const transferEdges = [
+  [0,1],[0,2],[1,2],[2,3],[2,4],[3,5],[4,5]
+];
+
+const speedSettings = {
+  1: { label: 'Slow', mbps: '10 Mbps', interval: 1200 },
+  2: { label: 'Medium', mbps: '50 Mbps', interval: 600 },
+  3: { label: 'Fast', mbps: '1 Gbps', interval: 200 }
+};
+
+function setTransferSpeed(v) {
+  transferSpeed = parseInt(v);
+  document.getElementById('speedLabel').textContent = speedSettings[v].label;
+  document.getElementById('stat-speed').textContent = speedSettings[v].mbps;
+}
+
+function spawnTransferPacket() {
+  const edgeIdx = Math.floor(Math.random() * transferEdges.length);
+  const [fromIdx, toIdx] = transferEdges[edgeIdx];
+  const from = transferNodes[fromIdx];
+  const to = transferNodes[toIdx];
+  const colors = ['#00d4ff','#10b981','#7c3aed','#ec4899','#f59e0b'];
+  transferPackets.push({
+    fromX: from.x, fromY: from.y,
+    toX: to.x, toY: to.y,
+    t: 0, speed: 0.008 * transferSpeed,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    size: 5,
+    toId: to.id
+  });
+  transferStats.sent++;
+  totalPacketsSent++;
+  totalDataKB += Math.random() * 2 + 0.5;
+  document.getElementById('stat-sent').textContent = transferStats.sent;
+  document.getElementById('stat-size').textContent = Math.round(totalDataKB) + ' KB';
+}
+
+setInterval(spawnTransferPacket, speedSettings[2].interval);
+// dynamic interval
+let transferInterval;
+function resetTransferInterval() {
+  clearInterval(transferInterval);
+  transferInterval = setInterval(spawnTransferPacket, speedSettings[transferSpeed].interval);
+}
+document.getElementById('speedSlider').addEventListener('input', function() {
+  setTransferSpeed(this.value);
+  resetTransferInterval();
+});
+resetTransferInterval();
+
+function drawTransfer() {
+  const W = tCanvas.width || tCanvas.offsetWidth;
+  const H = tCanvas.height || 320;
+  tCanvas.width = tCanvas.offsetWidth || 1100;
+  tCtx.clearRect(0, 0, tCanvas.width, H);
+  const CW = tCanvas.width;
+
+  // Draw edges
+  transferEdges.forEach(([a, b]) => {
+    const n1 = transferNodes[a], n2 = transferNodes[b];
+    tCtx.beginPath();
+    tCtx.moveTo(n1.x * CW, n1.y * H);
+    tCtx.lineTo(n2.x * CW, n2.y * H);
+    tCtx.strokeStyle = 'rgba(30,45,69,0.8)';
+    tCtx.lineWidth = 2;
+    tCtx.setLineDash([6, 4]);
+    tCtx.stroke();
+    tCtx.setLineDash([]);
+  });
+
+  // Draw nodes
+  transferNodes.forEach(node => {
+    const x = node.x * CW, y = node.y * H;
+    tCtx.beginPath();
+    tCtx.arc(x, y, 28, 0, Math.PI * 2);
+    tCtx.fillStyle = node.color + '22';
+    tCtx.fill();
+    tCtx.strokeStyle = node.color;
+    tCtx.lineWidth = 2;
+    tCtx.stroke();
+    tCtx.font = '18px system-ui';
+    tCtx.textAlign = 'center';
+    tCtx.fillStyle = '#fff';
+    tCtx.fillText(node.label.split(' ')[0], x, y + 6);
+    tCtx.font = '11px system-ui';
+    tCtx.fillStyle = 'rgba(100,116,139,0.9)';
+    tCtx.fillText(node.label.replace(/^\S+\s/, ''), x, y + 46);
+  });
+
+  // Move & draw packets
+  transferPackets = transferPackets.filter(p => p.t <= 1);
+  transferPackets.forEach(p => {
+    p.t += p.speed;
+    if (p.t >= 1) {
+      if (p.toId === 'cloud') {
+        transferStats.recv++;
+        document.getElementById('stat-recv').textContent = transferStats.recv;
+      }
+    }
+    const x = (p.fromX + (p.toX - p.fromX) * p.t) * CW;
+    const y = (p.fromY + (p.toY - p.fromY) * p.t) * H;
+    tCtx.beginPath();
+    tCtx.arc(x, y, p.size, 0, Math.PI * 2);
+    tCtx.fillStyle = p.color;
+    tCtx.fill();
+    tCtx.beginPath();
+    tCtx.arc(x, y, p.size + 4, 0, Math.PI * 2);
+    tCtx.strokeStyle = p.color + '55';
+    tCtx.lineWidth = 2;
+    tCtx.stroke();
+  });
+
+  requestAnimationFrame(drawTransfer);
+}
+drawTransfer();
+
+/* =======================================================
+   SECTION 3: DATA MODIFICATION & RECOMMENDATIONS
+   ======================================================= */
+const recoData = {
+  videos: {
+    science:     ['How Rockets Work 🚀','DNA Explained 🧬','Quantum Physics Made Easy ⚛️'],
+    maths:       ['Math Tricks That Shock Teachers 🤯','Calculus for Beginners ➗','The Beauty of Pi 🥧'],
+    english:     ['Shakespeare Explained 📜','How to Write Amazing Stories ✍️','The History of English 📚'],
+    history:     ['Ancient Egypt Secrets 🏺','World War II Explained 🌍','Lost Civilisations 🗿'],
+    art:         ['Drawing With Code 🎨','Animation Secrets 🎬','Digital Art for Beginners 🖌️'],
+    technology:  ['How AI Works 🤖','Build Your First App 📱','How the Internet Works 🌐'],
+  },
+  books: {
+    science:     ['A Brief History of Time','The Science of Everything','Cosmos by Carl Sagan'],
+    maths:       ['The Joy of X','How to Think Like a Mathematician','Fermat\'s Last Theorem'],
+    english:     ['Harry Potter Series','Wonder by R.J. Palacio','The Giver'],
+    history:     ['Who Was... Series','National Geographic Kids','DK Eyewitness History'],
+    art:         ['The Art Book for Children','Drawing on the Right Side','Manga Art for Beginners'],
+    technology:  ['Hello World! (Kids Coding)','Girls Who Code','Coding for Beginners'],
+  },
+  games: {
+    science:     ['Kerbal Space Program 🚀','Universe Sandbox 🌌','Spore 🧬'],
+    maths:       ['Prodigy Math Game ➕','DragonBox Algebra 🐉','2048 🔢'],
+    english:     ['Scrabble Online 🔤','Wordament 💬','80 Days Adventure 🌍'],
+    history:     ['Civilization VI 🏛️','Age of Empires 🗡️','Oregon Trail 🐂'],
+    art:         ['Minecraft 🎮','Dreams (PS5) 🎨','Sketch Nation 🖊️'],
+    technology:  ['Minecraft Education 💻','Roblox Studio 🎮','Scratch 🐱'],
+  },
+  subjects: {
+    science:     ['Biology','Chemistry','Physics','Environmental Science'],
+    maths:       ['Algebra','Geometry','Statistics','Computer Science'],
+    english:     ['Creative Writing','Drama','Media Studies','Languages'],
+    history:     ['Geography','Citizenship','Social Studies','Archaeology'],
+    art:         ['Design Technology','Photography','Music','Film Studies'],
+    technology:  ['Computer Science','Robotics','Electronics','Data Science'],
+  }
+};
+
+const sportsBonus = {
+  football:    '⚽ Since you love football, we\'ve added sports science content!',
+  cricket:     '🏏 Cricket statistics make maths super fun — check it out!',
+  basketball:  '🏀 Physics of shooting hoops is amazing — explore it!',
+  swimming:    '🏊 Hydrodynamics connects to science perfectly!',
+  tennis:      '🎾 The biomechanics of tennis is fascinating science!',
+  none:        '📖 More focus on academic content tailored just for you!'
+};
+
+function updateRecommendations() {
+  const subject = document.getElementById('inp-subject').value;
+  const age = document.getElementById('inp-age').value;
+  const sport = document.getElementById('inp-sport').value;
+  const food = document.getElementById('inp-food').value;
+  const searches = document.getElementById('inp-searches').value;
+
+  // Update data preview JSON
+  document.getElementById('data-preview').innerHTML =
+    `<span style="color:#7c3aed">{</span><br>
+  <span style="color:#64748b">"user_age"</span>: <span style="color:#f59e0b">${age}</span>,<br>
+  <span style="color:#64748b">"favourite_subject"</span>: <span style="color:#10b981">"${subject}"</span>,<br>
+  <span style="color:#64748b">"favourite_sport"</span>: <span style="color:#10b981">"${sport}"</span>,<br>
+  <span style="color:#64748b">"favourite_food"</span>: <span style="color:#10b981">"${food}"</span>,<br>
+  <span style="color:#64748b">"searches"</span>: <span style="color:#ec4899">[${searches.split(',').map(s => `"${s.trim()}"`).join(', ')}]</span><br>
+<span style="color:#7c3aed">}</span>`;
+
+  // Update recommendations
+  const grid = document.getElementById('recommendations');
+  const vids = recoData.videos[subject] || [];
+  const books = recoData.books[subject] || [];
+  grid.innerHTML = [...vids.slice(0,2), ...books.slice(0,2)].map((item, i) => `
+    <div class="reco-card">
+      <div class="reco-type">${i < 2 ? '🎬 Video' : '📚 Book'}</div>
+      <div class="reco-icon">${i < 2 ? '▶️' : '📖'}</div>
+      <div class="reco-item">${item}</div>
+    </div>
+  `).join('');
+
+  // AI explanation
+  document.getElementById('ai-explanation').innerHTML =
+    `🤖 AI matched your profile: <strong style="color:var(--text);">Age ${age}</strong> + <strong style="color:var(--cyan);">${subject}</strong> lover + <strong style="color:var(--green);">${sport}</strong> fan.
+    Found <strong style="color:var(--text);">3,847 similar users</strong>! ${sportsBonus[sport]}`;
+
+  // Also update recommendation engine section
+  updateRecoEngine(subject, sport, age);
+}
+
+function updateRecoEngine(subject, sport, age) {
+  const chips = {
+    videos:   recoData.videos[subject]    || [],
+    books:    recoData.books[subject]     || [],
+    games:    recoData.games[subject]     || [],
+    subjects: recoData.subjects[subject]  || [],
+  };
+  const chipColors = ['badge-cyan','badge-purple','badge-green','badge-amber','badge-pink'];
+  ['videos','books','games','subjects'].forEach(key => {
+    const el = document.getElementById('chips-' + key);
+    if (el) {
+      el.innerHTML = chips[key].map((item, i) =>
+        `<span class="reco-chip ${chipColors[i % chipColors.length]}">${item}</span>`
+      ).join('');
+    }
+  });
+}
+
+// Initialise
+updateRecommendations();
+
+/* =======================================================
+   SECTION 4: DATA STORAGE VISUALISATION
+   ======================================================= */
+const sCanvas = document.getElementById('storageCanvas');
+const sCtx = sCanvas.getContext('2d');
+let storagePackets = [];
+let dbCounts = { users:0, videos:0, messages:0, purchases:0, searches:0 };
+const DB_COLORS = ['#00d4ff','#ec4899','#10b981','#f59e0b','#7c3aed'];
+const DB_LABELS = ['User DB','Video Store','Messages','Purchases','Search Log'];
+
+function spawnStoragePacket() {
+  const type = Math.floor(Math.random() * 5);
+  storagePackets.push({
+    x: 0.08 + Math.random() * 0.15,
+    y: Math.random() * 0.6 + 0.1,
+    targetX: 0.6 + (type % 3) * 0.12,
+    targetY: 0.15 + type * 0.15,
+    t: 0,
+    speed: 0.012,
+    color: DB_COLORS[type],
+    type: type,
+    arriving: false
+  });
+}
+setInterval(spawnStoragePacket, 700);
+
+function drawStorage() {
+  const W = sCanvas.offsetWidth || 1100;
+  const H = 280;
+  sCanvas.width = W;
+  sCtx.clearRect(0, 0, W, H);
+
+  // Cloud server background
+  sCtx.fillStyle = 'rgba(26,34,53,0.8)';
+  sCtx.strokeStyle = 'rgba(30,45,69,0.8)';
+  sCtx.lineWidth = 1;
+  sCtx.beginPath();
+  sCtx.roundRect(W * 0.52, 10, W * 0.44, H - 20, 12);
+  sCtx.fill(); sCtx.stroke();
+
+  sCtx.font = '13px system-ui';
+  sCtx.fillStyle = 'rgba(100,116,139,0.9)';
+  sCtx.textAlign = 'center';
+  sCtx.fillText('☁️ Cloud Data Centre', W * 0.74, 34);
+
+  // Draw databases
+  DB_LABELS.forEach((label, i) => {
+    const x = W * (0.6 + (i % 3) * 0.12), y = 55 + i * 44;
+    const w = W * 0.1, h = 36;
+
+    // Filled bar
+    const fill = Math.min(dbCounts[Object.keys(dbCounts)[i]] / 20, 1);
+    sCtx.fillStyle = DB_COLORS[i] + '22';
+    sCtx.strokeStyle = DB_COLORS[i] + '66';
+    sCtx.lineWidth = 1;
+    sCtx.beginPath();
+    sCtx.roundRect(x - w / 2, y, w, h, 6);
+    sCtx.fill(); sCtx.stroke();
+
+    // Fill level
+    sCtx.fillStyle = DB_COLORS[i] + '55';
+    sCtx.beginPath();
+    sCtx.roundRect(x - w / 2 + 2, y + h * (1 - fill) + 2, w - 4, h * fill - 4, 4);
+    sCtx.fill();
+
+    sCtx.font = '11px system-ui';
+    sCtx.fillStyle = DB_COLORS[i];
+    sCtx.textAlign = 'center';
+    sCtx.fillText(label, x, y + h + 14);
+    sCtx.fillStyle = '#fff';
+    sCtx.fillText(dbCounts[Object.keys(dbCounts)[i]], x, y + h / 2 + 4);
+  });
+
+  // Cloud icon source
+  sCtx.font = '28px system-ui';
+  sCtx.textAlign = 'center';
+  sCtx.fillText('📡', W * 0.08, H * 0.4);
+  sCtx.font = '11px system-ui';
+  sCtx.fillStyle = 'rgba(100,116,139,0.8)';
+  sCtx.fillText('Incoming Data', W * 0.08, H * 0.4 + 24);
+
+  // Move & draw storage packets
+  storagePackets = storagePackets.filter(p => p.t <= 1);
+  storagePackets.forEach(p => {
+    p.t += p.speed;
+    if (p.t >= 1 && !p.arriving) {
+      p.arriving = true;
+      const keys = Object.keys(dbCounts);
+      dbCounts[keys[p.type]]++;
+      document.getElementById('db-' + keys[p.type]).textContent = dbCounts[keys[p.type]];
+    }
+    const x = (p.x + (p.targetX - p.x) * p.t) * W;
+    const y = (p.y + (p.targetY - p.y) * p.t) * H;
+
+    sCtx.beginPath();
+    sCtx.arc(x, y, 5, 0, Math.PI * 2);
+    sCtx.fillStyle = p.color;
+    sCtx.fill();
+    // Trail
+    sCtx.beginPath();
+    sCtx.arc(x - (p.targetX - p.x) * W * 0.03, y - (p.targetY - p.y) * H * 0.03, 3, 0, Math.PI * 2);
+    sCtx.fillStyle = p.color + '60';
+    sCtx.fill();
+  });
+
+  requestAnimationFrame(drawStorage);
+}
+drawStorage();
+
+/* =======================================================
+   SECTION 5: DATA ANALYSIS CHARTS
+   ======================================================= */
+function drawBarChart() {
+  const canvas = document.getElementById('barChart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width = canvas.offsetWidth || 500;
+  const H = canvas.height = 280;
+  ctx.clearRect(0, 0, W, H);
+
+  const subjects = ['Science','Maths','English','History','Art','Tech'];
+  const values =   [28, 22, 18, 14, 10, 8];
+  const colors = ['#00d4ff','#7c3aed','#10b981','#f59e0b','#ec4899','#f97316'];
+  const maxVal = 30;
+  const barW = (W - 80) / subjects.length - 10;
+  const chartH = H - 60;
+
+  // Axes
+  ctx.strokeStyle = 'rgba(30,45,69,0.8)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(40, 20); ctx.lineTo(40, H - 36); ctx.lineTo(W - 20, H - 36);
+  ctx.stroke();
+
+  // Grid lines
+  [0.25, 0.5, 0.75, 1].forEach(ratio => {
+    const y = (H - 36) - chartH * ratio;
+    ctx.beginPath();
+    ctx.moveTo(40, y); ctx.lineTo(W - 20, y);
+    ctx.strokeStyle = 'rgba(30,45,69,0.5)';
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = '11px system-ui';
+    ctx.fillStyle = 'rgba(100,116,139,0.8)';
+    ctx.textAlign = 'right';
+    ctx.fillText(Math.round(maxVal * ratio), 36, y + 4);
+  });
+
+  // Bars
+  subjects.forEach((sub, i) => {
+    const x = 50 + i * ((W - 70) / subjects.length);
+    const h = (values[i] / maxVal) * chartH;
+    const y = (H - 36) - h;
+
+    ctx.fillStyle = colors[i] + '33';
+    ctx.strokeStyle = colors[i];
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, barW, h, [4, 4, 0, 0]);
+    ctx.fill(); ctx.stroke();
+
+    ctx.font = '11px system-ui';
+    ctx.fillStyle = colors[i];
+    ctx.textAlign = 'center';
+    ctx.fillText(values[i] + '%', x + barW / 2, y - 6);
+    ctx.fillStyle = 'rgba(100,116,139,0.8)';
+    ctx.fillText(sub, x + barW / 2, H - 22);
+  });
+}
+
+function drawPieChart() {
+  const canvas = document.getElementById('pieChart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width = canvas.offsetWidth || 500;
+  const H = canvas.height = 280;
+  ctx.clearRect(0, 0, W, H);
+
+  const sports = ['Football','Cricket','Basketball','Swimming','Tennis','None'];
+  const values = [35, 25, 15, 12, 8, 5];
+  const colors = ['#00d4ff','#10b981','#7c3aed','#ec4899','#f59e0b','#64748b'];
+  const total = values.reduce((a, b) => a + b, 0);
+  const cx = W * 0.38, cy = H / 2, r = Math.min(H * 0.42, 100);
+
+  let angle = -Math.PI / 2;
+  values.forEach((v, i) => {
+    const slice = (v / total) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, angle, angle + slice);
+    ctx.closePath();
+    ctx.fillStyle = colors[i];
+    ctx.fill();
+    ctx.strokeStyle = '#0a0e1a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Label line
+    const midAngle = angle + slice / 2;
+    const lx = cx + Math.cos(midAngle) * (r + 20);
+    const ly = cy + Math.sin(midAngle) * (r + 20);
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(midAngle) * (r + 2), cy + Math.sin(midAngle) * (r + 2));
+    ctx.lineTo(lx, ly);
+    ctx.strokeStyle = colors[i] + '88';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.font = '11px system-ui';
+    ctx.fillStyle = colors[i];
+    ctx.textAlign = lx > cx ? 'left' : 'right';
+    ctx.fillText(v + '%', lx + (lx > cx ? 4 : -4), ly + 4);
+
+    angle += slice;
+  });
+
+  // Legend
+  sports.forEach((s, i) => {
+    const lx = W * 0.68, ly = 40 + i * 36;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 7, 0, Math.PI * 2);
+    ctx.fillStyle = colors[i];
+    ctx.fill();
+    ctx.font = '12px system-ui';
+    ctx.fillStyle = 'rgba(226,232,240,0.9)';
+    ctx.textAlign = 'left';
+    ctx.fillText(s, lx + 14, ly + 4);
+  });
+}
+
+// Draw charts initially and on resize
+drawBarChart(); drawPieChart();
+window.addEventListener('resize', () => { drawBarChart(); drawPieChart(); });
+
+/* =======================================================
+   SECTION 6: PATTERN RECOGNITION
+   ======================================================= */
+const sampleProfiles = [
+  { name:'Alex',    sport:'football',  subject:'science',    food:'pizza',      search:'football scores, science videos' },
+  { name:'Mia',     sport:'swimming',  subject:'science',    food:'sushi',      search:'chemistry, biology, planets' },
+  { name:'Raj',     sport:'cricket',   subject:'maths',      food:'biryani',    search:'cricket stats, maths tricks' },
+  { name:'Sophie',  sport:'tennis',    subject:'art',        food:'chocolate',  search:'drawing tutorials, art' },
+  { name:'Leo',     sport:'football',  subject:'technology', food:'pizza',      search:'gaming, football, coding' },
+  { name:'Priya',   sport:'none',      subject:'english',    food:'chocolate',  search:'books, stories, writing' },
+];
+
+function createProfileInputs() {
+  const container = document.getElementById('userProfiles');
+  container.innerHTML = sampleProfiles.map((p, i) => `
+    <div class="user-profile">
+      <h4>👤 Student ${i + 1}</h4>
+      <input type="text" id="up-name-${i}" value="${p.name}" placeholder="Name">
+      <select id="up-sport-${i}">
+        ${['football','cricket','basketball','swimming','tennis','none'].map(s =>
+          `<option value="${s}" ${s === p.sport ? 'selected' : ''}>${s.charAt(0).toUpperCase() + s.slice(1)}</option>`
+        ).join('')}
+      </select>
+      <select id="up-subject-${i}">
+        ${['science','maths','english','history','art','technology'].map(s =>
+          `<option value="${s}" ${s === p.subject ? 'selected' : ''}>${s.charAt(0).toUpperCase() + s.slice(1)}</option>`
+        ).join('')}
+      </select>
+      <input type="text" id="up-search-${i}" value="${p.search}" placeholder="Interests/Searches">
+    </div>
+  `).join('');
+}
+createProfileInputs();
+
+function autoFillProfiles() { createProfileInputs(); }
+function resetProfiles() {
+  sampleProfiles.forEach((p, i) => {
+    ['football','cricket','basketball','swimming','tennis','none'].forEach(s => {
+      const el = document.getElementById(`up-sport-${i}`);
+      if (el) el.value = 'football';
+    });
+  });
+  document.getElementById('clusterResults').innerHTML = '';
+  document.getElementById('patternExplanation').style.display = 'none';
+}
+
+function findPatterns() {
+  // Read profiles
+  const profiles = sampleProfiles.map((_, i) => ({
+    name: document.getElementById(`up-name-${i}`)?.value || `Student ${i+1}`,
+    sport: document.getElementById(`up-sport-${i}`)?.value || 'football',
+    subject: document.getElementById(`up-subject-${i}`)?.value || 'science',
+    search: document.getElementById(`up-search-${i}`)?.value || '',
+  }));
+
+  // Simple clustering by sport + subject
+  const clusters = {};
+  profiles.forEach(p => {
+    const key = p.sport === 'football' ? 'Sports Enthusiasts ⚽' :
+                p.subject === 'science' ? 'Science Lovers 🔬' :
+                p.subject === 'art' ? 'Creative Artists 🎨' :
+                p.subject === 'technology' ? 'Tech Geeks 💻' :
+                p.sport === 'none' ? 'Academic Scholars 📖' : 'All-Rounders 🌟';
+    if (!clusters[key]) clusters[key] = [];
+    clusters[key].push(p);
+  });
+
+  const clusterColors = {
+    'Sports Enthusiasts ⚽': { bg:'rgba(0,212,255,.1)', border:'#00d4ff', text:'#00d4ff' },
+    'Science Lovers 🔬':      { bg:'rgba(16,185,129,.1)', border:'#10b981', text:'#10b981' },
+    'Creative Artists 🎨':    { bg:'rgba(236,72,153,.1)', border:'#ec4899', text:'#ec4899' },
+    'Tech Geeks 💻':           { bg:'rgba(124,58,237,.1)', border:'#7c3aed', text:'#a78bfa' },
+    'Academic Scholars 📖':   { bg:'rgba(245,158,11,.1)', border:'#f59e0b', text:'#f59e0b' },
+    'All-Rounders 🌟':        { bg:'rgba(249,115,22,.1)', border:'#f97316', text:'#f97316' },
+  };
+
+  const clusterWhy = {
+    'Sports Enthusiasts ⚽': 'AI detected: all search "football" and prefer sports content.',
+    'Science Lovers 🔬': 'AI detected: favourite subject is Science, search science topics.',
+    'Creative Artists 🎨': 'AI detected: prefer Art and creative activities.',
+    'Tech Geeks 💻': 'AI detected: love Technology and digital activities.',
+    'Academic Scholars 📖': 'AI detected: prefer studying and academic content over sports.',
+    'All-Rounders 🌟': 'AI detected: mixed interests — enjoys both academic and sports activities.',
+  };
+
+  const html = Object.entries(clusters).map(([name, members]) => {
+    const col = clusterColors[name] || { bg:'rgba(100,116,139,.1)', border:'#64748b', text:'#64748b' };
+    return `
+      <div class="cluster-card" style="background:${col.bg};border-color:${col.border};">
+        <div class="cluster-title" style="color:${col.text};">${name}</div>
+        <div class="cluster-members">${members.map(m => `👤 ${m.name}`).join(' &nbsp; ')}</div>
+        <div class="cluster-why" style="color:${col.text}99;">${clusterWhy[name] || ''}</div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('clusterResults').innerHTML = `<div class="cluster-results">${html}</div>`;
+  document.getElementById('patternExplanation').style.display = 'block';
+  document.getElementById('patternText').innerHTML = `
+    The AI used a technique called <strong style="color:var(--cyan);">K-Means Clustering</strong> to group these students.
+    <br><br>
+    Here's how it works in simple terms:
+    <ol style="margin:12px 0 0 20px; display:flex; flex-direction:column; gap:8px;">
+      <li>The AI looks at each student's sport, subject, and search history.</li>
+      <li>It converts these into numbers — for example: football=1, cricket=2, basketball=3...</li>
+      <li>Students with similar numbers are placed in the same group (cluster).</li>
+      <li>The AI repeats this process millions of times until the groups make the most sense!</li>
+    </ol>
+    <br>
+    Found <strong style="color:var(--text);">${Object.keys(clusters).length} clusters</strong> from <strong style="color:var(--text);">${profiles.length} students</strong>!
+    On YouTube, this same algorithm groups <strong style="color:var(--text);">billions of users</strong> to recommend videos!
+  `;
+  heroPatterns += Object.keys(clusters).length;
+}
+
+/* =======================================================
+   SECTION 8: TEACHER DEMONSTRATION MODE
+   ======================================================= */
+const teacherLog = document.getElementById('teacherLog');
+
+function log(msg, cls = 'log-cyan') {
+  const line = document.createElement('div');
+  line.className = `log-line ${cls}`;
+  line.innerHTML = msg;
+  teacherLog.appendChild(line);
+  teacherLog.scrollTop = teacherLog.scrollHeight;
+}
+
+function setProgress(pct) {
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressLabel').textContent = pct + '%';
+}
+
+function activateTeacherStep(n) {
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById('ts-' + i);
+    if (el) {
+      el.style.opacity = i <= n ? '1' : '0.4';
+      el.style.borderColor = i === n ? 'var(--cyan)' : '';
+      el.style.boxShadow = i === n ? '0 0 16px rgba(0,212,255,.3)' : '';
+    }
+  }
+}
+
+async function teacherAutoRun() {
+  if (teacherRunning) return;
+  teacherRunning = true;
+  teacherPaused = false;
+  teacherLog.innerHTML = '';
+  setProgress(0);
+
+  const steps = [
+    { delay:800,  pct:5,   step:1, cls:'log-green',  msg:'⚡ Starting full classroom simulation...' },
+    { delay:1200, pct:10,  step:1, cls:'log-cyan',   msg:'📱 Generating sample classroom data for 32 students...' },
+    { delay:1000, pct:18,  step:1, cls:'log-green',  msg:'✅ Student profiles created: Age 11–14, mixed interests' },
+    { delay:800,  pct:22,  step:1, cls:'log-amber',  msg:'📦 Creating data packets... 160 packets generated!' },
+    { delay:900,  pct:28,  step:1, cls:'log-pink',   msg:'🎬 Watch Video actions: 45 packets | 🔍 Search: 38 packets' },
+    { delay:700,  pct:33,  step:2, cls:'log-cyan',   msg:'🌐 Initiating data transfer to cloud servers...' },
+    { delay:1000, pct:40,  step:2, cls:'log-purple', msg:'📡 Wi-Fi router connected — speed: 850 Mbps' },
+    { delay:800,  pct:46,  step:2, cls:'log-green',  msg:'🛰️ Satellite uplink established — latency: 23ms' },
+    { delay:700,  pct:52,  step:2, cls:'log-cyan',   msg:'✅ All 160 packets delivered to cloud server!' },
+    { delay:900,  pct:58,  step:3, cls:'log-amber',  msg:'💾 Storing data in cloud databases...' },
+    { delay:700,  pct:63,  step:3, cls:'log-green',  msg:'🗄️ User profiles → SQL Database (32 records)' },
+    { delay:700,  pct:67,  step:3, cls:'log-pink',   msg:'📁 Video history → File Storage (45 entries)' },
+    { delay:700,  pct:71,  step:3, cls:'log-cyan',   msg:'📊 Search queries → Search Log (38 entries)' },
+    { delay:900,  pct:76,  step:3, cls:'log-green',  msg:'✅ All data stored! Indexing complete in 0.003 seconds' },
+    { delay:900,  pct:82,  step:4, cls:'log-purple', msg:'🧠 AI analysis beginning...' },
+    { delay:1000, pct:86,  step:4, cls:'log-cyan',   msg:'🔍 Running pattern recognition algorithm...' },
+    { delay:800,  pct:89,  step:4, cls:'log-green',  msg:'📊 Clusters found: Sports Fans (12), Science Lovers (9), Artists (6), Others (5)' },
+    { delay:900,  pct:92,  step:4, cls:'log-amber',  msg:'🎯 Generating personalised recommendations for all 32 students...' },
+    { delay:800,  pct:95,  step:4, cls:'log-green',  msg:'✅ Recommendations ready — 4 per student (128 total)' },
+    { delay:700,  pct:98,  step:4, cls:'log-pink',   msg:'🚀 AI decision: Show football science videos to Sports cluster' },
+    { delay:600,  pct:100, step:4, cls:'log-green',  msg:'🏆 SIMULATION COMPLETE! All systems working perfectly.' },
+  ];
+
+  for (const step of steps) {
+    if (!teacherRunning) break;
+    while (teacherPaused) await sleep(200);
+    await sleep(step.delay);
+    log(step.msg, step.cls);
+    setProgress(step.pct);
+    activateTeacherStep(step.step);
+    // Side effects
+    if (step.pct === 22) { for (let i=0;i<8;i++) generatePackets(['video','search','message','buy'][i%4]); }
+    if (step.pct === 92) { autoFillProfiles(); findPatterns(); }
+  }
+  teacherRunning = false;
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function teacherPause() { teacherPaused = true; log('⏸ Simulation paused.', 'log-amber'); }
+function teacherResume() { teacherPaused = false; log('▶️ Simulation resumed.', 'log-green'); }
+function teacherReset() {
+  teacherRunning = false; teacherPaused = false;
+  teacherLog.innerHTML = '<div class="log-line log-green">🖥️  Teacher Mode ready. Click "Auto-Run Full Simulation" to begin...</div>';
+  setProgress(0);
+  activateTeacherStep(0);
+}
+function teacherReplay() { teacherReset(); setTimeout(teacherAutoRun, 300); }
+
+/* =======================================================
+   SECTION 9: QUIZ
+   ======================================================= */
+const quizQuestions = [
+  { q: 'What is a data packet?', options: ['A parcel you order online','A tiny chunk of data sent across the internet','A computer memory card','A type of Wi-Fi router'], answer: 1 },
+  { q: 'How does AI find patterns in data?', options: ['By asking humans','By reading newspapers','By analysing millions of examples with algorithms','By guessing randomly'], answer: 2 },
+  { q: 'What does a recommendation engine do?', options: ['Sells products online','Suggests things you might like based on your data','Blocks unwanted emails','Controls your Wi-Fi speed'], answer: 1 },
+  { q: 'Which carries most of the world\'s internet traffic?', options: ['Satellites in space','Carrier pigeons','Undersea fibre optic cables','Radio towers'], answer: 2 },
+  { q: 'What is "clustering" in AI?', options: ['Making computers slower','Grouping similar data together','A type of computer virus','Compressing video files'], answer: 1 },
+  { q: 'When you search on Google, what happens first?', options: ['Google reads your mind','Your search is turned into data packets','A human types the answer','The internet switches off'], answer: 1 },
+];
+let currentQ = 0, quizScore = 0, quizAnswered = false;
+
+function showQuestion() {
+  if (currentQ >= quizQuestions.length) {
+    document.getElementById('quizQ').innerHTML = `🎉 Quiz Complete! You scored <strong style="color:var(--cyan);">${quizScore}/${quizQuestions.length}</strong>!`;
+    document.getElementById('quizOptions').innerHTML = `<button class="action-btn btn-search" onclick="restartQuiz()">🔄 Try Again</button>`;
+    document.getElementById('nextQBtn').style.display = 'none';
+    return;
+  }
+  const q = quizQuestions[currentQ];
+  document.getElementById('quizQ').textContent = `Q${currentQ + 1}: ${q.q}`;
+  document.getElementById('quizOptions').innerHTML = q.options.map((opt, i) =>
+    `<button onclick="answerQ(${i})" style="padding:10px 16px;border-radius:8px;background:var(--bg3);border:1px solid var(--border);color:var(--text);text-align:left;font-size:14px;transition:all .2s;" onmouseover="this.style.borderColor='var(--cyan)'" onmouseout="this.style.borderColor='var(--border)'">${String.fromCharCode(65+i)}. ${opt}</button>`
+  ).join('');
+  document.getElementById('quizResult').textContent = '';
+  quizAnswered = false;
+  document.getElementById('nextQBtn').style.display = 'inline-flex';
+}
+
+function answerQ(idx) {
+  if (quizAnswered) return;
+  quizAnswered = true;
+  const q = quizQuestions[currentQ];
+  const btns = document.getElementById('quizOptions').querySelectorAll('button');
+  btns[q.answer].style.background = 'rgba(16,185,129,.2)';
+  btns[q.answer].style.borderColor = 'var(--green)';
+  btns[q.answer].style.color = 'var(--green)';
+  if (idx === q.answer) {
+    quizScore++;
+    document.getElementById('quizResult').innerHTML = '✅ <span style="color:var(--green);">Correct! Well done!</span>';
+  } else {
+    btns[idx].style.background = 'rgba(239,68,68,.2)';
+    btns[idx].style.borderColor = 'var(--red)';
+    btns[idx].style.color = 'var(--red)';
+    document.getElementById('quizResult').innerHTML = `❌ <span style="color:var(--red);">Not quite! The answer was: <strong>${q.options[q.answer]}</strong></span>`;
+  }
+  document.getElementById('quizScore').textContent = quizScore;
+  document.getElementById('quizTotal').textContent = currentQ + 1;
+}
+
+function nextQuestion() {
+  currentQ++;
+  document.getElementById('quizTotal').textContent = currentQ;
+  showQuestion();
+}
+
+function restartQuiz() {
+  currentQ = 0; quizScore = 0;
+  document.getElementById('quizScore').textContent = 0;
+  document.getElementById('quizTotal').textContent = 0;
+  document.getElementById('nextQBtn').style.display = 'inline-flex';
+  showQuestion();
+}
+
+showQuestion();
+
+/* =======================================================
+   AUTO-LAUNCH SOME COOL DEFAULTS
+   ======================================================= */
+// Kick off a few automatic packets for visual life
+setTimeout(() => generatePackets('video'), 800);
+setTimeout(() => generatePackets('search'), 1600);
+setTimeout(() => generatePackets('message'), 2400);
+</script>
+</body>
+</html>
